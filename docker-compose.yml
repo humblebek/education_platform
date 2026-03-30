@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: lms_app
+    volumes:
+      - ./backend:/var/www/html:cached
+    env_file:
+      - ./backend/.env.docker
+    depends_on:
+      - mysql
+      - redis
+
+  queue:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: lms_queue
+    command: php artisan queue:work --verbose --tries=1 --timeout=90
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html:cached
+    env_file:
+      - ./backend/.env.docker
+    depends_on:
+      - mysql
+      - redis
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    container_name: lms_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./backend:/var/www/html:cached
+    depends_on:
+      - app
+
+  mysql:
+    image: mysql:8.0
+    container_name: lms_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: education_platform
+      MYSQL_USER: education
+      MYSQL_PASSWORD: password
+    ports:
+      - "33060:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: lms_redis
+    ports:
+      - "63790:6379"
+    volumes:
+      - redis_data:/data
+
+  node:
+    image: node:20-alpine
+    container_name: lms_node
+    working_dir: /var/www/html
+    entrypoint: ["/bin/sh", "-c"]
+    command: "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    volumes:
+      - ./backend:/var/www/html:cached
+    ports:
+      - "5173:5173"
+    depends_on:
+      - app
+
+volumes:
+  mysql_data:
+  redis_data:
+

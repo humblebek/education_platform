@@ -1,0 +1,9 @@
+**/node_modules
+**/vendor
+storage/
+.git
+.env
+.env.*
+.idea
+.DS_Store
+
